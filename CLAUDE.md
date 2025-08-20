@@ -8,6 +8,35 @@ This is a Retrieval-Augmented Generation (RAG) system for course materials that 
 
 ## Development Commands
 
+### Docker (Recommended)
+
+```bash
+# Start the application with Docker
+docker-compose up -d
+# Or use the convenience script:
+./docker-run.sh up
+
+# Stop the application
+docker-compose down
+# Or:
+./docker-run.sh down
+
+# View logs
+docker-compose logs -f
+# Or:
+./docker-run.sh logs
+
+# Rebuild after code changes
+./docker-run.sh rebuild
+
+# Access the application:
+# - Web UI: http://localhost:8000
+# - API Docs: http://localhost:8000/docs
+# - Health Check: http://localhost:8000/health
+```
+
+### Local Development with uv
+
 ```bash
 # Install dependencies (NEVER use pip - always use uv)
 uv sync
@@ -20,7 +49,7 @@ uv add --dev package_name
 # Remove packages
 uv remove package_name
 
-# Run the application server
+# Run the application server locally
 ./run.sh
 # Or manually (using uv to run the server):
 cd backend && uv run uvicorn app:app --reload --port 8000
@@ -29,14 +58,19 @@ cd backend && uv run uvicorn app:app --reload --port 8000
 uv run script.py
 # Or for module execution:
 uv run -m module_name
-
-# The app will be available at:
-# - Web UI: http://localhost:8000
-# - API Docs: http://localhost:8000/docs
 ```
 
 ## Important Notes
 
+### Docker Deployment
+- **Docker is the recommended way to run the application** for consistency and isolation
+- The application uses `Dockerfile.simple` by default (can switch to `Dockerfile` for multi-stage build)
+- ChromaDB data persists in a Docker volume named `chroma_data`
+- Environment variables are loaded from `.env` file
+- Health checks are configured for automatic container monitoring
+- The application automatically loads course documents on startup
+
+### Local Development
 - **NEVER use `pip` for package management** - always use `uv add`, `uv remove`, `uv sync`
 - **ALWAYS use `uv run` instead of `python`** for executing any Python code
 - **The server is run with `uv run uvicorn`** not directly with uvicorn
@@ -105,6 +139,7 @@ ANTHROPIC_API_KEY=your_anthropic_api_key_here
 
 - `POST /api/query` - Process a query with optional session_id
 - `GET /api/courses` - Get course statistics and titles
+- `GET /health` - Health check endpoint for container monitoring
 - Static files served at root for frontend
 
 ## Directory Structure
@@ -124,5 +159,37 @@ ANTHROPIC_API_KEY=your_anthropic_api_key_here
 ├── frontend/
 │   └── index.html          # Web interface
 ├── docs/                   # Course documents directory
-└── chroma_data/           # ChromaDB persistence
+├── chroma_data/           # ChromaDB persistence
+├── docker-compose.yml      # Docker orchestration configuration
+├── Dockerfile.simple       # Simple single-stage Docker build (default)
+├── Dockerfile             # Multi-stage optimized Docker build
+├── docker-run.sh          # Convenience script for Docker operations
+├── .dockerignore          # Files to exclude from Docker context
+├── README-DOCKER.md       # Docker setup and usage documentation
+└── .env                   # Environment variables (create from .env.example)
 ```
+
+## Docker Commands Reference
+
+The `docker-run.sh` script provides these commands:
+
+| Command | Description |
+|---------|-------------|
+| `./docker-run.sh up` | Start services in detached mode |
+| `./docker-run.sh down` | Stop services |
+| `./docker-run.sh restart` | Restart services |
+| `./docker-run.sh build` | Build Docker images |
+| `./docker-run.sh rebuild` | Rebuild and restart services |
+| `./docker-run.sh logs` | Show logs from all services |
+| `./docker-run.sh status` | Show container status |
+| `./docker-run.sh shell` | Open shell in container |
+| `./docker-run.sh clean` | Remove all containers, volumes, and images |
+| `./docker-run.sh test` | Test if application is healthy |
+| `./docker-run.sh help` | Show help message |
+
+## Path Handling
+
+The application automatically detects and adjusts paths based on the environment:
+- **Local development**: Uses relative paths (`../frontend`, `../docs`)
+- **Docker environment**: Uses absolute paths (`/app/frontend`, `/app/docs`)
+- Paths are configurable via environment variables: `FRONTEND_DIR`, `DOCS_DIR`

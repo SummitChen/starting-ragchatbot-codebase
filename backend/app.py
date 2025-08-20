@@ -85,10 +85,25 @@ async def get_course_stats():
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Docker container monitoring"""
+    try:
+        # Check if RAG system is initialized
+        if rag_system and rag_system.vector_store:
+            return {"status": "healthy", "service": "rag-chatbot"}
+        else:
+            raise HTTPException(status_code=503, detail="RAG system not initialized")
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Service unhealthy: {str(e)}")
+
 @app.on_event("startup")
 async def startup_event():
     """Load initial documents on startup"""
-    docs_path = "../docs"
+    docs_path = os.environ.get("DOCS_DIR", "../docs")
+    if not os.path.exists(docs_path):
+        # Try Docker path
+        docs_path = "/app/docs"
     if os.path.exists(docs_path):
         print("Loading initial documents...")
         try:
@@ -116,4 +131,9 @@ class DevStaticFiles(StaticFiles):
     
     
 # Serve static files for the frontend
-app.mount("/", StaticFiles(directory="../frontend", html=True), name="static")
+import os
+frontend_dir = os.environ.get("FRONTEND_DIR", "../frontend")
+if not os.path.exists(frontend_dir):
+    # Try Docker path
+    frontend_dir = "/app/frontend"
+app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="static")

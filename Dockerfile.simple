@@ -1,0 +1,48 @@
+# Simple single-stage Dockerfile for RAG Chatbot
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy dependency files first for better caching
+COPY pyproject.toml ./
+
+# Extract dependencies from pyproject.toml and install them
+RUN pip install --no-cache-dir \
+    chromadb==1.0.15 \
+    anthropic==0.58.2 \
+    sentence-transformers==5.0.0 \
+    fastapi==0.116.1 \
+    uvicorn==0.35.0 \
+    python-multipart==0.0.20 \
+    python-dotenv==1.1.1
+
+# Copy application code
+COPY backend/ ./backend/
+COPY frontend/ ./frontend/
+COPY docs/ ./docs/
+
+# Create directory for ChromaDB data
+RUN mkdir -p /app/chroma_data
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH=/app/backend:$PYTHONPATH
+
+# Expose the application port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Run the application
+CMD ["python", "-m", "uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]

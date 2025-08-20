@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  rag-chatbot:
+    build:
+      context: .
+      dockerfile: Dockerfile.simple  # Use Dockerfile for advanced multi-stage build
+    container_name: rag-chatbot
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount ChromaDB data for persistence
+      - chroma_data:/app/chroma_data
+      # Mount docs folder for hot-reload of documents
+      - ./docs:/app/docs:ro
+      # Mount frontend for development (optional, remove in production)
+      - ./frontend:/app/frontend:ro
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - PYTHONUNBUFFERED=1
+      - HOST=0.0.0.0
+      - PORT=8000
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - rag-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: ChromaDB as a separate service for production
+  # Uncomment if you want ChromaDB running separately
+  # chromadb:
+  #   image: chromadb/chroma:latest
+  #   container_name: chromadb
+  #   ports:
+  #     - "8001:8000"
+  #   volumes:
+  #     - chroma_server_data:/chroma/chroma
+  #   environment:
+  #     - IS_PERSISTENT=TRUE
+  #     - PERSIST_DIRECTORY=/chroma/chroma
+  #     - ANONYMIZED_TELEMETRY=FALSE
+  #   networks:
+  #     - rag-network
+  #   restart: unless-stopped
+
+volumes:
+  chroma_data:
+    driver: local
+  # chroma_server_data:
+  #   driver: local
+
+networks:
+  rag-network:
+    driver: bridge
